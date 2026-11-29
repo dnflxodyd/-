@@ -2750,6 +2750,7 @@ function claimReward(l){var beforeInt=Math.round((state.stats&&state.stats.int)|
 try{gold=v12AddGold(20);}catch(e){}
 var t=dayStr();l.done=true;l.date=t;l.streak=(l.last===yday())?(l.streak+1):1;l.last=t;try{save();}catch(e){}
 try{render();}catch(e){}
+try{var gv=(typeof goldVal==="function")?goldVal():0;var ids=["heroGold","msGold","shopGold"];for(var gi=0;gi<ids.length;gi++){var gn=E(ids[gi]);if(gn)gn.textContent="🪙 "+gv+" G";}}catch(e){}
 try{intAfterChange(beforeInt,"soon");}catch(e){}
 var after=levelInfo(state.totalExp);if(after.level>beforeLv.level){setTimeout(function(){try{showLevelUp(beforeLv.level,after.level);}catch(e){}},760);}
 try{toast("🧠 INT 배틀 정답! INT +1","+"+exp+" EXP · 🪙 +"+gold+" G"+(l.streak>1?" · 🔥 연속 "+l.streak+"일":""),null,4600);}catch(e){}
