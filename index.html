@@ -3117,7 +3117,7 @@ if(!answered&&e.key>="1"&&e.key<="4"){pickOpt(parseInt(e.key,10)-1);}else if(ans
 return out;};}}catch(e){}}
 wire();function v321Boot(){try{paintCard();}catch(e){}}
 window.v321Boot=v321Boot;try{window.__v321={ver:"32.1",pool:POOL.length,open:openLit,close:closeLit,paint:paintCard,cur:function(){return curIdx<0?null:{i:curIdx,n:POOL.length,k:POOL[curIdx].k,a:mapped.indexOf(POOL[curIdx].ans),daily:dailyQ,done:litDone()};},resetToday:function(){try{state.literacySolvedDate="";save();}catch(e){}
-paintCard();return true;},solvedDate:function(){try{return String(state.literacySolvedDate||"");}catch(e){return"";}}};}catch(e){}})();(function(){"use strict";var ROOM_ID="_G6M4rmQQGJBS8";var ROOM_KEY="ChJDaMJ3jKJ0R44d_kYXsgUaroMf2PvO";var P1_ID="Wo56Wl-GlzoUIC";var P1_KEY="13f1SG95aIMh65BEvIA7H9GjkXppu9Dq";var BACKUP="smm-v322-backup";var LABEL="태용 기록 바로 불러오기";var v322Busy=false;function E(id){return document.getElementById(id);}
+paintCard();return true;},solvedDate:function(){try{return String(state.literacySolvedDate||"");}catch(e){return"";}}};}catch(e){}})();(function(){"use strict";var ROOM_ID="_G6M4rmQQGJBS8";var ROOM_KEY="ChJDaMJ3jKJ0R44d_kYXsgUaroMf2PvO";var P1_ID="Wo56Wl-GlzoUIC";var P1_KEY="13f1SG95aIMh65BEvIA7H9GjkXppu9Dq";var BACKUP="smm-v322-backup";var LABEL="태용 기록 바로 불러오기";var v322Busy=false;var v322LocalDone=false;function E(id){return document.getElementById(id);}
 function num(v){var n=Number(v);return isFinite(n)?n:0;}
 function clampInt(v,lo,hi,dflt){if(v===null||v===undefined||v==="")return dflt;var n=Math.round(num(v));if(!isFinite(n))return dflt;return n<lo?lo:(n>hi?hi:n);}
 function cloneObj(o){try{return JSON.parse(JSON.stringify(o||{}));}catch(e){return{};}}
@@ -3129,7 +3129,12 @@ function v322ApplyTpl(tpl){if(!tpl||!Array.isArray(tpl.quests)||!tpl.quests.leng
 if(Array.isArray(tpl.bonusCustom)&&tpl.bonusCustom.length)state.bonusCustom=cloneObj(tpl.bonusCustom);state.questSync={on:true,ownerId:String(tpl.ownerId||""),ownerName:String(tpl.ownerName||"").slice(0,10),appliedAt:Math.max(0,Number(tpl.updatedAt)||Date.now()),pushedAt:0,lastSig:""};return qs.length;}
 function v322Work(snap){var st=String((snap&&snap.workStatus)||"");try{state.workPromptDate=tday();state.workStatusToday=(st==="worked"||st==="rest")?{date:tday(),status:st}:{date:"",status:""};}catch(e){}}
 function v322SetBtn(txt){var b=E("v322One");if(!b)return;var t=b.querySelector(".v322-one-title");if(t&&t.textContent!==(txt||LABEL))t.textContent=txt||LABEL;b.disabled=!!txt;b.classList.toggle("busy",!!txt);b.setAttribute("aria-busy",txt?"true":"false");}
-function v322Fail(head,sub){v322Busy=false;v322SetBtn("");try{toast(head,sub||"",null,5200);}catch(e){}}
+function v322Fail(head,sub){v322Busy=false;v322SetBtn("");if(v322LocalDone){try{closePicker();}catch(e){}
+try{v11Lock(false);}catch(e){}
+try{setPartyState("error");}catch(e){}
+try{render();renderParty();}catch(e){}
+try{startPartyPolling();pullParty(false);}catch(e){}}
+try{toast(head,sub||"",null,5200);}catch(e){}}
 function v322Finish(bin,partner,nQ){state.room={id:ROOM_ID,key:ROOM_KEY,myId:bin.id,myKey:bin.key,side:"p1",partnerId:partner?partner.id:null,partnerNick:partner?partner.nick:"",touchedAt:Date.now()};state.partner=null;state.cheerSeen=0;state.lastSyncT=Date.now();rawSave();try{closePicker();}catch(e){}
 try{v11Lock(false);}catch(e){}
 try{cleanupRoomParam();}catch(e){}
@@ -3149,7 +3154,7 @@ var next=null;try{next=(window.__v32&&window.__v32.build)?window.__v32.build(sna
 if(!next)throw new Error("build");try{localStorage.setItem(KEY,JSON.stringify(next));}catch(e){throw new Error("local");}
 try{state=load();}catch(e){state=next;}
 try{lastChar=-1;}catch(e){}
-var nQ=0;try{nQ=v322ApplyTpl(room.sharedQuestTemplate);}catch(e){nQ=0;}
+v322LocalDone=true;var nQ=0;try{nQ=v322ApplyTpl(room.sharedQuestTemplate);}catch(e){nQ=0;}
 try{v322Work(snap);}catch(e){}
 try{localStorage.setItem(KEY,JSON.stringify(state));state=load();}catch(e){}
 var p2=(room.p2&&room.p2.id)?room.p2:null;var partner=p2?{id:String(p2.id),nick:String(p2.nick||"")}:null;if(String((room.p1&&room.p1.id)||"")===P1_ID){v322Finish({id:P1_ID,key:P1_KEY},partner,nQ);return true;}
@@ -3157,7 +3162,7 @@ return v322Relink(partner,nQ);}
 function v322Run(){if(v322Busy)return;if(!state){try{state=load();}catch(e){}}
 if(state&&state.character){try{toast("이 기기에 이미 기록이 있어요","지금 기록을 덮지 않았어요 · 방에 남은 기록을 쓰려면 [🔄 파트너 방 링크로 내 기록 복구]를 눌러 주세요.",null,5200);}catch(e){}
 return;}
-v322Busy=true;v322SetBtn("기록 찾는 중…");var room=null;cGet(ROOM_ID).then(function(res){if(res&&res.status===404)throw new Error("gone");if(!res||!res.ok||!res.body)throw new Error("room");room=res.body;if(!room.v||!room.p1||!room.p1.id)throw new Error("owner");return cGet(String(room.p1.id));}).then(function(res){if(res&&res.status===404)throw new Error("snap-empty");if(!res||!res.ok||!res.body)throw new Error("snap");if(!v322SnapOk(res.body))throw new Error("snap-empty");return v322Restore(room,res.body);}).catch(function(err){var m=String((err&&err.message)||"");if(m==="gone")v322Fail("방을 찾지 못했어요","방이 지워졌어요 · 파트너에게 새 초대 링크를 받아 주세요.");else if(m==="owner")v322Fail("방에 내 자리가 없어요","방에 남은 기록이 없어요 · 파트너에게 초대 링크를 다시 받아 주세요.");else if(m==="snap-empty")v322Fail("방 기록이 비어 있어요","빈 기록으로 덮지 않았어요 · 파트너 방 링크로 복구해 주세요.");else if(m==="local")v322Fail("이 기기에 저장하지 못했어요","브라우저 저장 공간을 확인하고 다시 눌러 주세요.");else if(m==="limited")v322Fail("서버가 잠깐 붐비네요","기록은 이 기기에 살렸어요 · 10초 뒤에 다시 눌러 주세요.");else if(m==="create"||m==="put")v322Fail("방 연결만 실패했어요","기록은 이 기기에 살렸어요 · 잠시 뒤 다시 눌러 주세요.");else v322Fail("기록을 불러오지 못했어요","연결을 확인하고 다시 눌러 주세요 · 방 기록은 덮어쓰지 않았어요.");});}
+v322Busy=true;v322LocalDone=false;v322SetBtn("기록 찾는 중…");var room=null;cGet(ROOM_ID).then(function(res){if(res&&res.status===404)throw new Error("gone");if(!res||!res.ok||!res.body)throw new Error("room");room=res.body;if(!room.v||!room.p1||!room.p1.id)throw new Error("owner");return cGet(String(room.p1.id));}).then(function(res){if(res&&res.status===404)throw new Error("snap-empty");if(!res||!res.ok||!res.body)throw new Error("snap");if(!v322SnapOk(res.body))throw new Error("snap-empty");return v322Restore(room,res.body);}).catch(function(err){var m=String((err&&err.message)||"");if(m==="gone")v322Fail("방을 찾지 못했어요","방이 지워졌어요 · 파트너에게 새 초대 링크를 받아 주세요.");else if(m==="owner")v322Fail("방에 내 자리가 없어요","방에 남은 기록이 없어요 · 파트너에게 초대 링크를 다시 받아 주세요.");else if(m==="snap-empty")v322Fail("방 기록이 비어 있어요","빈 기록으로 덮지 않았어요 · 파트너 방 링크로 복구해 주세요.");else if(m==="local")v322Fail("이 기기에 저장하지 못했어요","브라우저 저장 공간을 확인하고 다시 눌러 주세요.");else if(m==="limited")v322Fail("서버가 잠깐 붐비네요","기록은 이 기기에 살렸어요 · 10초 뒤에 다시 눌러 주세요.");else if(m==="create"||m==="put")v322Fail("방 연결만 실패했어요","기록은 이 기기에 살렸어요 · 잠시 뒤 다시 눌러 주세요.");else v322Fail("기록을 불러오지 못했어요","연결을 확인하고 다시 눌러 주세요 · 방 기록은 덮어쓰지 않았어요.");});}
 function v322Show(mode){var b=E("v322One");if(!b)return;var has=!!(state&&state.character);var show=(mode==="change")?false:!has;b.hidden=!show;}
 function v322Boot(){var b=E("v322One");if(b&&!b._v322){b._v322=true;b.addEventListener("click",function(e){if(e)e.preventDefault();v322Run();});}
 try{var legacy=openPicker;openPicker=function(mode){var out=legacy.apply(null,arguments);try{v322Show(mode);}catch(e){}
