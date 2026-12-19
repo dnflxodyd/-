@@ -177,6 +177,26 @@ img{max-width:100%}
 .owner-badge.ob-0{background:var(--pri-weak);color:var(--pri-deep)}
 .owner-badge.ob-1{background:#FDECF3;color:#C11574}
 .owner-badge.ob-2{background:#EEF1F5;color:var(--sub)}
+.owner-badge.obig{font-size:11px;padding:2.5px 7px;border-radius:8px;margin-right:0}
+/* v1.4.0: 소유자 필터 · 소유자별 평가액 요약 */
+.own-filters{align-items:center;margin:0 0 10px;gap:6px}
+.flabel{font-size:11.5px;font-weight:800;color:var(--mute);margin-right:1px;white-space:nowrap}
+.fchip.own{padding:7px 11px}
+.fchip.own.oc-0.on{background:var(--pri-weak);border-color:#BFD8FF;color:var(--pri-deep)}
+.fchip.own.oc-1.on{background:#FDECF3;border-color:#F4BFD9;color:#C11574}
+.fchip.own.oc-2.on{background:#EEF1F5;border-color:#CBD2DA;color:var(--ink)}
+.fchip.own.oc-a.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.author-filters{margin:8px 0 4px;gap:6px}
+.author-filters .fchip{padding:6px 10px;font-size:12px}
+.asset-top .owner-badge,.pickrow .owner-badge,.pick-sel .owner-badge{margin-right:0}
+.owner-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.owner-sum button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:#F7F9FC;border:1.5px solid transparent;border-radius:14px;padding:9px 9px 8px;text-align:left;min-width:0;color:var(--ink)}
+.owner-sum button.on{border-color:var(--pri);background:#fff;box-shadow:0 0 0 2px rgba(49,130,246,.12)}
+.owner-sum .os-l{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--sub);white-space:nowrap}
+.owner-sum .owner-badge{margin-right:0}
+.owner-sum .os-v{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.owner-sum .os-p{font-size:10.5px;font-weight:700;color:var(--mute);white-space:nowrap}
+.owner-sum .os-p.up{color:var(--up)} .owner-sum .os-p.down{color:var(--down)}
 
 /* budget view switch */
 .vtabs{display:flex;background:#E9EDF3;border-radius:15px;padding:4px;gap:3px;margin:14px 0 10px}
@@ -409,7 +429,7 @@ input[type=date]{min-height:48px}
 
 /* ============================== constants ============================== */
 var API_BASE='https://jsonstorage.com';
-var APP_VERSION='1.3.0';
+var APP_VERSION='1.4.0';
 var LS_PREFIX='coupleFinance.v1.';
 var POLL_MS=15000;
 var API_TIMEOUT_MS=10000;
@@ -442,7 +462,7 @@ var state=null;
 var mode='none';            // 'room' | 'local' | 'none'
 var readOnly=false;
 var sync={status:'idle',lastAt:0};
-var ui={tab:'home',month:null,txFilter:'all',assetFilter:'all',fixedOwner:null,fixedOpen:false,budgetView:'calendar',calDay:null,fixedFilter:'all',txDatePreset:null};
+var ui={tab:'home',month:null,txFilter:'all',txAuthor:'all',assetFilter:'all',assetOwner:'all',fixedOwner:null,fixedOpen:false,budgetView:'calendar',calDay:null,fixedFilter:'all',txDatePreset:null};
 var pollTimer=null,pushTimer=null,pushing=false,pendingPush=false,touchDone=false;
 var eventsWired=false;
 var assetAddState=null;     // {step:'pick'|'existing'|'new', id, mode:'add'|'overwrite'}
@@ -480,6 +500,14 @@ function r4(n){return Math.round((Number(n)||0)*10000)/10000;}
 function fmtPlain(n,dec){var v=Number(n)||0;var p=Math.pow(10,dec==null?2:dec);return String(Math.round(v*p)/p);}
 function isInvestType(t){return t==='주식'||t==='가상자산'||t==='금'||t==='채권';}
 function unitFor(t){t=typeof t==='string'?t:((t&&t.type)||'');return (t==='가상자산'||t==='금')?'개':'주';}
+/* v1.4.0: 소유자(남편/아내/공통) — 이름은 방 설정 members에서 가져온다 (기본 템플릿: 남편/아내) */
+function memberNames(){var m=(state&&state.settings&&state.settings.members)||[];return [m[0]||'남편',m[1]||'아내'];
+}
+function ownerList(){return memberNames().concat('공통');}
+function ownerIndex(o){var i=ownerList().indexOf(o);return i<0?2:Math.min(i,2);}
+function ownerOf(a,fallback){var o=a&&a.owner;return (o&&ownerList().indexOf(o)>=0)?o:(fallback||'공통');}
+function ownerBadgeHtml(o,big){o=ownerList().indexOf(o)>=0?o:'공통';return '<em class="owner-badge ob-'+ownerIndex(o)+(big?' obig':'')+'">'+esc(o)+'</em>';}
+function journalOwnerOf(j){var o=j&&j.owner;if(o&&ownerList().indexOf(o)>=0)return o;var a=(state.assets||[]).filter(function(x){return x.name===j.name;})[0];return a?ownerOf(a):'';}
 function qtyOf(a){var q=Number(a&&a.qty);return isFinite(q)&&q>0?q:0;}
 function fmtQty(q){q=Number(q)||0;if(!isFinite(q))return '0';var s=(Math.round(q*10000)/10000).toFixed(4);while(s.charAt(s.length-1)==='0')s=s.slice(0,-1);if(s.charAt(s.length-1)==='.')s=s.slice(0,-1);return s||'0';}
 function priceTxt(n,isUSD){isUSD=!!isUSD;if(isUSD)return '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return '₩'+Math.round(Number(n)||0).toLocaleString('ko-KR');}
@@ -513,8 +541,10 @@ function normalize(data){
   if(!Array.isArray(out.settings.sources)||!out.settings.sources.length)out.settings.sources=DEFAULT_SOURCES.slice();
   if(!Array.isArray(out.settings.members)||out.settings.members.length<2)out.settings.members=['남편','아내'];
   if(!Array.isArray(out.assets))out.assets=[];
-  out.assets.forEach(function(a){if(!a||typeof a!=='object')return;var q=Number(a.qty);a.qty=(isFinite(q)&&q>0)?q:null;});
+  var oAll=[out.settings.members[0]||'남편',out.settings.members[1]||'아내','공통'];
+  out.assets.forEach(function(a){if(!a||typeof a!=='object')return;var q=Number(a.qty);a.qty=(isFinite(q)&&q>0)?q:null;a.owner=oAll.indexOf(a.owner)>=0?String(a.owner):'공통';});
   if(!Array.isArray(out.journal))out.journal=[];
+  out.journal.forEach(function(j){if(!j||typeof j!=='object')return;if(j.owner!=null&&oAll.indexOf(j.owner)<0)delete j.owner;});
   if(!Array.isArray(out.fixedCosts))out.fixedCosts=[];
   if(!out.months||typeof out.months!=='object')out.months={};
   Object.keys(out.months).forEach(function(ym){
@@ -542,12 +572,12 @@ function sampleState(){
   s.actionPlan='매달 마지막 주말에 자산 현황을 업데이트한다.';
   s.budgets={'식비':400000,'생활':500000,'교통':120000,'통신':80000,'주거':550000};
   var assets=[
-    {id:'sa-01',name:'샘플 국내주식 ETF',type:'주식',currency:'KRW',principal:2000000,value:2180000,memo:'매달 자동 매수(샘플)',updatedAt:'2026-12-10',liquid:false},
-    {id:'sa-02',name:'샘플 해외 ETF',type:'주식',currency:'USD',principal:1800,value:1950,memo:'',updatedAt:'2026-12-10',liquid:false},
-    {id:'sa-03',name:'비상금 파킹통장 (샘플)',type:'현금',currency:'KRW',principal:3500000,value:3500000,memo:'',updatedAt:'2026-12-10',liquid:true},
-    {id:'sa-04',name:'샘플 적금',type:'현금',currency:'KRW',principal:2400000,value:2450000,memo:'만기 2027년',updatedAt:'2026-11-30',liquid:false},
-    {id:'sa-05',name:'샘플 금 ETF',type:'금',currency:'KRW',principal:500000,value:540000,memo:'',updatedAt:'2026-12-10',liquid:false},
-    {id:'sa-06',name:'샘플 달러 예금',type:'현금',currency:'USD',principal:300,value:300,memo:'',updatedAt:'2026-11-30',liquid:true}
+    {id:'sa-01',name:'샘플 국내주식 ETF',type:'주식',currency:'KRW',owner:'민준',principal:2000000,value:2180000,memo:'매달 자동 매수(샘플)',updatedAt:'2026-12-10',liquid:false},
+    {id:'sa-02',name:'샘플 해외 ETF',type:'주식',currency:'USD',owner:'민준',principal:1800,value:1950,memo:'',updatedAt:'2026-12-10',liquid:false},
+    {id:'sa-03',name:'비상금 파킹통장 (샘플)',type:'현금',currency:'KRW',owner:'공통',principal:3500000,value:3500000,memo:'',updatedAt:'2026-12-10',liquid:true},
+    {id:'sa-04',name:'샘플 적금',type:'현금',currency:'KRW',owner:'공통',principal:2400000,value:2450000,memo:'만기 2027년',updatedAt:'2026-11-30',liquid:false},
+    {id:'sa-05',name:'샘플 금 ETF',type:'금',currency:'KRW',owner:'서윤',principal:500000,value:540000,memo:'',updatedAt:'2026-12-10',liquid:false},
+    {id:'sa-06',name:'샘플 달러 예금',type:'현금',currency:'USD',owner:'서윤',principal:300,value:300,memo:'',updatedAt:'2026-11-30',liquid:true}
   ];
   var fixed=[
     {id:'sfc-01',owner:'공통',day:1,kind:'지출',main:'주거',sub:'월세',amount:500000,memo:'월세 (샘플)',source:'현금',eval:'소비'},
@@ -581,7 +611,7 @@ function sampleState(){
     '2026-12':{ym:'2026-12',incomeSummary:{'남편급여':3050000,'아내급여':2750000},incomePlan:{},savingSummary:{},budget:{},notes:{good:'배달을 한 번만 시켰어요 (샘플)'},transactions:dec}
   };
   var journal=[
-    {id:'sj-02',date:'2026-12-10',name:'샘플 국내주식 ETF',side:'매수',qty:10,price:21000,amount:210000,currency:'KRW',memo:'정해진 날에 정액 매수 (샘플 메모)'},
+    {id:'sj-02',date:'2026-12-10',name:'샘플 국내주식 ETF',owner:'민준',side:'매수',qty:10,price:21000,amount:210000,currency:'KRW',memo:'정해진 날에 정액 매수 (샘플 메모)'},
     {id:'sj-01',date:'2026-11-25',name:'샘플 해외 ETF',side:'매수',qty:1,price:180,amount:180,currency:'USD',memo:'환율 나눠서 분할 매수 (샘플 메모)'}
   ];
   return {v:1,app:'couple-finance',updatedAt:Date.now(),settings:s,assets:assets,journal:journal,fixedCosts:fixed,months:months};
@@ -918,12 +948,15 @@ function dayPanelHtml(ds,ym,tx){
   return html;
 }
 function groupedListHtml(ym,tx){
+  var af=ui.txAuthor||'all';
+  if(af!=='all'&&ownerList().indexOf(af)<0)af='all';
   var filtered=tx.filter(function(t){
+    if(af!=='all'&&(t.author||'공통')!==af)return false;
     if(ui.txFilter==='all')return true;
     if(ui.txFilter==='waste')return t.kind==='지출'&&t.eval==='낭비';
     return t.kind===ui.txFilter;
   });
-  if(!filtered.length)return '<div class="card"><div class="empty">'+(ui.txFilter==='waste'?'이 달에는 낭비로 표시된 지출이 없어요.':'표시할 내역이 없어요.')+'</div></div>';
+  if(!filtered.length)return '<div class="card"><div class="empty">'+(ui.txFilter==='waste'?'이 달에는 낭비로 표시된 지출이 없어요.':(af!=='all'?esc(af)+' 작성 내역이 없어요.':'표시할 내역이 없어요.'))+'</div></div>';
   var map={},order=[];
   filtered.forEach(function(t){var k=txDateKey(t,ym);if(!map[k]){map[k]=[];order.push(k);}map[k].push(t);});
   order.sort(function(a,b){return b.localeCompare(a);});
@@ -1055,6 +1088,12 @@ function viewBudget(){
       +[['all','전체'],['지출','지출'],['수입','수입'],['저축','저축'],['waste','낭비만']].map(function(f){
         return '<button class="fchip'+(f[0]==='waste'?' waste':'')+(ui.txFilter===f[0]?' on':'')+'" data-action="tx-filter" data-filter="'+f[0]+'">'+f[1]+(f[0]==='waste'&&wasteTotal?' '+fmt(wasteTotal)+'원':'')+'</button>';
       }).join('')+'</div>';
+    var oAll=ownerList(); var af=ui.txAuthor;
+    if(af!=='all'&&oAll.indexOf(af)<0){ui.txAuthor='all';af='all';}
+    html+='<div class="filters author-filters" role="group" aria-label="작성자 필터"><span class="flabel">작성자</span>'
+      +'<button type="button" class="fchip own oc-a'+(af==='all'?' on':'')+'" data-action="tx-author" data-author="all">전체</button>'
+      +oAll.map(function(o){return '<button type="button" class="fchip own oc-'+ownerIndex(o)+(af===o?' on':'')+'" data-action="tx-author" data-author="'+esc(o)+'">'+esc(o)+'</button>';}).join('')
+      +'</div>';
     html+='<div class="sec-title" style="margin-top:8px"><h2>일별 내역</h2><span class="hint">날짜를 누르면 달력에서 보기</span></div>';
     html+=groupedListHtml(ym,tx);
     html+=categoryTotalsHtml(tx,st);
@@ -1074,9 +1113,10 @@ function journalRowHtml(j){
   var ja=(state.assets||[]).filter(function(x){return x.name===j.name;})[0];
   var ju=unitFor(ja?ja.type:'주식');
   var sub=jq>0?(fmtQty(jq)+ju+' × '+priceTxt(jp,j.currency==='USD')):(jp>0?('단가 '+priceTxt(jp,j.currency==='USD')):'총액 기록');
+  var jo=journalOwnerOf(j);
   return '<button class="jrow" data-action="edit-journal" data-id="'+esc(j.id)+'">'
     +'<span class="jdate">'+esc(String(j.date||'').slice(5).replace('-','.'))+'</span>'
-    +'<span class="jmain"><span class="jt">'+esc(j.name)+'<em class="tag '+sideCls+'">'+esc(j.side||'매수')+'</em></span>'
+    +'<span class="jmain"><span class="jt">'+(jo?ownerBadgeHtml(jo):'')+esc(j.name)+'<em class="tag '+sideCls+'">'+esc(j.side||'매수')+'</em></span>'
     +'<span class="js">'+esc(sub)+'</span>'
     +(j.memo?'<span class="jmemo">'+esc(j.memo)+'</span>':'')+'</span>'
     +'<span class="ja">'+amt+'</span></button>';
@@ -1091,7 +1131,7 @@ function assetCardHtml(a){
   var q=qtyOf(a);
   var qtyLine=q>0?'<div class="asset-qty">'+esc(fmtQty(q)+unitFor(a.type))+' · 평단 '+esc(priceTxt(r2((Number(a.principal)||0)/q),isUSD))+'</div>':'';
   return '<div class="asset card" data-action="edit-asset" data-id="'+esc(a.id)+'" role="button" tabindex="0">'
-    +'<div class="asset-top"><span class="tag type-'+esc(a.type)+'">'+esc(a.type)+'</span><span class="tag cur">'+esc(a.currency)+'</span>'+(a.liquid?'<span class="tag">현금성</span>':'')
+    +'<div class="asset-top">'+ownerBadgeHtml(ownerOf(a),true)+'<span class="tag type-'+esc(a.type)+'">'+esc(a.type)+'</span><span class="tag cur">'+esc(a.currency)+'</span>'+(a.liquid?'<span class="tag">현금성</span>':'')
     +'<span class="asset-date">'+esc(a.updatedAt||'')+' 기준</span></div>'
     +'<div class="asset-name">'+esc(a.name)+'</div>'
     +'<div class="asset-val">'+valTxt+'</div>'+qtyLine
@@ -1099,33 +1139,57 @@ function assetCardHtml(a){
     +(a.memo?'<div class="asset-memo">'+esc(a.memo)+'</div>':'')
     +'</div>';
 }
+function plPctTxt(s){if(!(s.priTotal>0))return '–';return (s.pl>0?'+':'')+pct(s.rate);}
+function ownerSummaryHtml(all,curFilter,of){
+  var oAll=ownerList();
+  return '<div class="owner-sum" role="group" aria-label="소유자별 평가액 요약">'+oAll.map(function(o){
+    var oa=all.filter(function(a){return ownerOf(a)===o;});
+    if(curFilter!=='all')oa=oa.filter(function(a){return a.currency===curFilter;});
+    var s=assetSummary(oa);
+    var valTxt=(curFilter==='USD')?usd(s.usdVal):((curFilter==='KRW')?shortWon(s.krwVal)+'원':shortWon(s.totalKRW)+'원');
+    var sub=oa.length+'개 · '+plPctTxt(s);
+    return '<button type="button" class="os'+(of===o?' on':'')+'" data-action="asset-owner" data-owner="'+esc(o)+'" aria-pressed="'+(of===o)+'" aria-label="'+esc(o)+' 합계 '+esc(valTxt)+'">'
+      +'<span class="os-l">'+ownerBadgeHtml(o)+'</span>'
+      +'<span class="os-v">'+esc(valTxt)+'</span>'
+      +'<span class="os-p '+plClass(s.pl)+'">'+esc(sub)+'</span></button>';
+  }).join('')+'</div>';
+}
 function viewAssets(){
   var f=ui.assetFilter;
+  var oAll=ownerList();
+  var of=ui.assetOwner; if(of!=='all'&&oAll.indexOf(of)<0){of='all';ui.assetOwner='all';}
   var all=state.assets||[];
-  var list=all.filter(function(a){return f==='all'||a.currency===f;});
+  var list=all.filter(function(a){return (f==='all'||a.currency===f)&&(of==='all'||ownerOf(a)===of);});
   var as=assetSummary(list);
   var html='';
+  html+='<div class="filters own-filters" role="group" aria-label="소유자 필터"><span class="flabel">소유자</span>'
+    +'<button type="button" class="fchip own oc-a'+(of==='all'?' on':'')+'" data-action="asset-owner" data-owner="all" aria-pressed="'+(of==='all')+'">전체</button>'
+    +oAll.map(function(o){return '<button type="button" class="fchip own oc-'+ownerIndex(o)+(of===o?' on':'')+'" data-action="asset-owner" data-owner="'+esc(o)+'" aria-pressed="'+(of===o)+'">'+esc(o)+'</button>';}).join('')
+    +'</div>';
   html+='<div class="seg">'+[['all','전체'],['KRW','KRW'],['USD','USD']].map(function(x){return '<button class="'+(f===x[0]?'on':'')+'" data-action="asset-filter" data-filter="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>';
+  var who=(of==='all'?'전체 ':(esc(of)+' '));
   html+='<div class="card">';
   if(f==='USD'){
-    html+='<div class="hero-label" style="color:var(--sub)">USD 자산 합계</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+usd(as.usdVal)+'</div>'
+    html+='<div class="hero-label" style="color:var(--sub)">'+who+'USD 자산 합계</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+usd(as.usdVal)+'</div>'
       +'<div class="asset-sub">원금 '+usd(as.usdPri)+' · <span class="'+plClass(as.usdVal-as.usdPri)+'">'+(as.usdVal-as.usdPri>=0?'+':'')+usd(as.usdVal-as.usdPri)+' ('+pct(as.usdPri>0?(as.usdVal-as.usdPri)/as.usdPri:0)+')</span></div>'
       +'<div class="asset-sub">원화 환산 '+krw(as.usdVal*fxRate())+' · 환율 '+fmt(fxRate())+'원</div>';
   }else if(f==='KRW'){
-    html+='<div class="hero-label" style="color:var(--sub)">KRW 자산 합계</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+krw(as.krwVal)+'</div>'
+    html+='<div class="hero-label" style="color:var(--sub)">'+who+'KRW 자산 합계</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+krw(as.krwVal)+'</div>'
       +'<div class="asset-sub">원금 '+krw(as.krwPri)+' · <span class="'+plClass(as.krwVal-as.krwPri)+'">'+(as.krwVal-as.krwPri>=0?'+':'')+fmt(as.krwVal-as.krwPri)+'원 ('+pct(as.krwPri>0?(as.krwVal-as.krwPri)/as.krwPri:0)+')</span></div>';
   }else{
-    html+='<div class="hero-label" style="color:var(--sub)">전체 자산 (환율 적용)</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+krw(as.totalKRW)+'</div>'
+    html+='<div class="hero-label" style="color:var(--sub)">'+who+'자산 합계 (환율 적용)</div><div class="hero-total" style="font-size:28px;margin:4px 0 0">'+krw(as.totalKRW)+'</div>'
       +'<div class="asset-sub"><span class="'+plClass(as.pl)+'">평가손익 '+(as.pl>=0?'+':'')+fmt(as.pl)+'원 ('+pct(as.rate)+')</span> · 원금 '+krw(as.priTotal)+'</div>'
       +'<div class="asset-sub">KRW '+krw(as.krwVal)+' · USD '+usd(as.usdVal)+' ('+krw(as.usdVal*fxRate())+')</div>';
   }
+  html+=ownerSummaryHtml(all,f,of);
   html+='</div>';
   html+='<div class="actions" style="grid-template-columns:1fr"><button class="btn btn-primary" data-action="add-asset">＋ 자산 추가</button></div>';
-  html+='<div class="sec-title"><h2>보유 자산 '+(list.length)+'개</h2><span class="hint">항목을 눌러 수정·삭제</span></div>';
-  html+='<div class="asset-grid">'+(list.length?list.map(assetCardHtml).join(''):'<div class="card"><div class="empty">표시할 자산이 없어요.<br>＋ 자산 추가로 보유 자산을 등록해 보세요.</div></div>')+'</div>';
+  html+='<div class="sec-title"><h2>'+(of==='all'?'보유 자산':esc(of)+' 자산')+' '+list.length+'개</h2><span class="hint">항목을 눌러 수정·삭제</span></div>';
+  html+='<div class="asset-grid">'+(list.length?list.map(assetCardHtml).join(''):'<div class="card"><div class="empty">'+(of!=='all'?esc(of)+' 소유의 자산이 없어요.<br>＋ 자산 추가에서 소유자를 골라 등록해 보세요.':'표시할 자산이 없어요.<br>＋ 자산 추가로 보유 자산을 등록해 보세요.')+'</div></div>')+'</div>';
   var js=(state.journal||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
-  html+='<div class="sec-title"><h2>투자 일지</h2><span class="hint">'+js.length+'건</span></div>';
-  html+='<div class="card"><div>'+(js.length?js.map(journalRowHtml).join(''):'<div class="empty">아직 투자 일지가 없어요.<br>매수·매도할 때 당시 생각을 함께 남겨 보세요.</div>')+'</div>'
+  if(of!=='all')js=js.filter(function(j){return journalOwnerOf(j)===of;});
+  html+='<div class="sec-title"><h2>투자 일지'+(of!=='all'?' · '+esc(of):'')+'</h2><span class="hint">'+js.length+'건</span></div>';
+  html+='<div class="card"><div>'+(js.length?js.map(journalRowHtml).join(''):'<div class="empty">'+(of!=='all'?esc(of)+' 소유의 투자 일지가 없어요.':'아직 투자 일지가 없어요.<br>매수·매도할 때 당시 생각을 함께 남겨 보세요.')+'</div>')+'</div>'
     +'<div class="btnrow"><button class="btn btn-soft btn-sm" data-action="add-journal">＋ 투자 일지 추가</button></div></div>';
   return html;
 }
@@ -1205,7 +1269,7 @@ function closeSheet(){
   var w=$('#sheetWrap'); if(!w)return;
   w.classList.remove('open');
   document.body.classList.remove('no-scroll');
-  setTimeout(function(){var r=$('#sheetRoot'); if(r&&!r.querySelector('.sheet-wrap.open'))r.innerHTML='';},200);
+  setTimeout(function(){var r=$('#sheetRoot'); if(r&&!r.querySelector('.sheet-wrap.open'))r.innerHTML=''; if(pendingSwReload){pendingSwReload=false;showUpdateToastAndReload();}},200);
 }
 
 function sourceOptions(selected){
@@ -1327,9 +1391,12 @@ function assetSheetHtml(existing,opts){
   var types=ASSET_TYPES;
   var isUSD=(a.currency||'KRW')==='USD';
   var q=qtyOf(a);
+  var defOwner=(ui.assetOwner&&ui.assetOwner!=='all'&&ownerList().indexOf(ui.assetOwner)>=0)?ui.assetOwner:'공통';
+  var curOwner=ownerOf(a,defOwner);
   var html=sheetHead(opts.title||(isEdit?'자산 수정':'자산 추가'));
   html+='<form data-form="asset" autocomplete="off"><input type="hidden" name="id" value="'+esc(a.id||'')+'">';
   html+='<div class="field"><label>자산 이름</label><input type="text" name="name" maxlength="60" placeholder="예: 국내주식 ETF" value="'+esc(a.name)+'" required></div>';
+  html+='<div class="field"><span class="field-label">소유자</span><div class="chips">'+ownerList().map(function(o){return optChip('owner',o,curOwner===o);}).join('')+'</div></div>';
   html+='<div class="field"><span class="field-label">종류</span><div class="chips">'+types.map(function(x){return optChip('type',x,(a.type||'주식')===x);}).join('')+'</div></div>';
   html+='<div class="field"><span class="field-label">통화</span><div class="chips">'+['KRW','USD'].map(function(x){return optChip('currency',x,(a.currency||'KRW')===x);}).join('')+'</div></div>';
   html+='<div data-qty-fields><div class="row2">'
@@ -1363,7 +1430,7 @@ function assetPickSheetHtml(){
       var q=qtyOf(a);
       return '<button type="button" class="pickrow" data-action="asset-pick" data-id="'+esc(a.id)+'">'
         +'<span class="pmain"><span class="pname">'+esc(a.name)+'</span>'
-        +'<span class="pmeta"><em class="tag type-'+esc(a.type)+'">'+esc(a.type)+'</em><em class="tag cur">'+esc(a.currency)+'</em>'+(q>0?'<em class="tag">'+esc(fmtQty(q)+unitFor(a.type))+'</em>':'')+(a.liquid?'<em class="tag">현금성</em>':'')+'</span></span>'
+        +'<span class="pmeta">'+ownerBadgeHtml(ownerOf(a))+'<em class="tag type-'+esc(a.type)+'">'+esc(a.type)+'</em><em class="tag cur">'+esc(a.currency)+'</em>'+(q>0?'<em class="tag">'+esc(fmtQty(q)+unitFor(a.type))+'</em>':'')+(a.liquid?'<em class="tag">현금성</em>':'')+'</span></span>'
         +'<span class="pval">'+esc(valTxt)+'</span><span class="pgo">›</span></button>';
     }).join('')+'</div>';
   }else{
@@ -1394,7 +1461,7 @@ function existingAssetAddSheetHtml(a){
   function fv(n){return isUSD?usd(n):krw(n);}
   function pv(n){return priceTxt(n,isUSD);}
   var html=sheetHead('자산 추가');
-  html+='<div class="pick-sel"><div style="min-width:0"><div class="pname">'+esc(a.name)+'</div><div class="pmeta">'+esc(a.type)+' · '+esc(a.currency)+(a.liquid?' · 현금성':'')+'</div></div>'
+  html+='<div class="pick-sel"><div style="min-width:0"><div class="pname">'+ownerBadgeHtml(ownerOf(a),true)+' '+esc(a.name)+'</div><div class="pmeta">'+esc(a.type)+' · '+esc(a.currency)+(a.liquid?' · 현금성':'')+'</div></div>'
     +'<button type="button" class="btn btn-ghost btn-sm" data-action="asset-pick-back">다른 자산</button></div>';
   html+='<div class="curbox">'
     +'<div><div class="cl">보유 수량</div><div class="cv">'+(qOld>0?esc(fmtQty(qOld)+unit):'<span class="cur-none">수량 미입력</span>')+'</div></div>'
@@ -1407,6 +1474,8 @@ function existingAssetAddSheetHtml(a){
     +'<button type="button" class="'+(mode==='sell'?'on':'')+'" data-action="asset-mode" data-mode="sell" aria-pressed="'+(mode==='sell')+'">－ 매도</button>'
     +'<button type="button" class="'+(mode==='edit'?'on':'')+'" data-action="asset-mode" data-mode="edit" aria-pressed="'+(mode==='edit')+'">✎ 잔고 수정</button></div>';
   html+='<form data-form="asset-add" autocomplete="off"><input type="hidden" name="id" value="'+esc(a.id)+'"><input type="hidden" name="mode" value="'+mode+'">';
+  var curOwner=(st.owner&&ownerList().indexOf(st.owner)>=0)?st.owner:ownerOf(a);
+  html+='<div class="field"><span class="field-label">소유자</span><div class="chips">'+ownerList().map(function(o){return optChip('owner',o,curOwner===o);}).join('')+'</div><span class="hint">매수·매도·잔고 수정과 함께 소유자도 바꿀 수 있어요.</span></div>';
   if(mode==='buy'||mode==='sell'){
     var isSell=mode==='sell';
     if(qOld===0)html+='<p class="note" style="margin:-4px 0 10px">'+(isSell?'아직 보유 수량이 없어 수량 없이 금액(비율)으로만 차감돼요.':'아직 수량 정보가 없어요. 이번에 수량을 넣으면 보유 수량으로 기록돼요.')+'</p>';
@@ -1585,6 +1654,8 @@ function journalSheetHtml(existing){
     +'<span class="jpick-info" id="journalPickInfo"></span></div>';
   html+='<div class="field'+(customVisible?'':' hide')+'" data-journal-custom><label>새 종목 이름</label><input type="text" name="customName" maxlength="60" placeholder="예: 국내주식 ETF" value="'+esc(customVisible?curName:'')+'"></div>';
   html+='<div class="field"><span class="field-label">구분</span><div class="chips">'+['매수','매도','전량매도'].map(function(x){return optChip('side',x,(j.side||'매수')===x);}).join('')+'</div></div>';
+  var jOw=(j.owner&&ownerList().indexOf(j.owner)>=0)?j.owner:(function(){var a=(state.assets||[]).filter(function(x){return x.name===curName;})[0];return a?ownerOf(a):'공통';})();
+  html+='<div class="field"><span class="field-label">소유자</span><div class="chips">'+ownerList().map(function(o){return optChip('owner',o,jOw===o);}).join('')+'</div></div>';
   html+='<div class="row2"><div class="field"><label>수량 (주)</label><input type="text" inputmode="decimal" name="qty" value="'+esc(j.qty!==''&&j.qty!=null?j.qty:'')+'" placeholder="0"></div>'
     +'<div class="field"><label>단가</label><input type="text" inputmode="decimal" name="price" value="'+esc(j.price!==''&&j.price!=null?j.price:'')+'" placeholder="0"></div></div>';
   html+='<div class="field"><span class="field-label">통화</span><div class="chips">'+['KRW','USD'].map(function(x){return optChip('currency',x,(j.currency||'KRW')===x);}).join('')+'</div></div>';
@@ -1594,7 +1665,7 @@ function journalSheetHtml(existing){
     +'<button type="button" class="btn btn-ghost" data-action="close-sheet">취소</button><button type="submit" class="btn btn-primary">저장</button></div></form>';
   return html;
 }
-function syncJournalPick(){
+function syncJournalPick(pickOwner){
   var f=$('#sheetRoot form[data-form="journal"]'); if(!f)return;
   var pick=f.querySelector('input[name="assetPick"]:checked');
   var v=pick?pick.value:'';
@@ -1606,9 +1677,13 @@ function syncJournalPick(){
   if(custom){info.textContent='보유 목록에 없는 새 종목으로 기록해요.';return;}
   var a=(state.assets||[]).filter(function(x){return x.name===v;})[0];
   if(a){
-    info.textContent='현재 보유 · '+a.type+' · '+a.currency+' · 평가액 '+(a.currency==='USD'?usd(a.value):krw(a.value));
+    info.textContent='현재 보유 · '+ownerOf(a)+' · '+a.type+' · '+a.currency+' · 평가액 '+(a.currency==='USD'?usd(a.value):krw(a.value));
     var crs=f.querySelectorAll('input[name="currency"]');
     for(var i=0;i<crs.length;i++){if(crs[i].value===a.currency)crs[i].checked=true;}
+    if(pickOwner){
+      var ows=f.querySelectorAll('input[name="owner"]');
+      for(var k=0;k<ows.length;k++){if(ows[k].value===ownerOf(a))ows[k].checked=true;}
+    }
   }else info.textContent='';
 }
 
@@ -1698,10 +1773,11 @@ function saveAsset(fd){
   var q=inv?num(fd.get('qty')):0; var up=inv?num(fd.get('unitPrice')):0;
   if(q>0&&up>0&&!(principal>0)){principal=r2(q*up); if(!(value>0))value=principal;}
   var qty=(inv&&q>0)?r4(q):null;
-  var a={id:id||uid('a'),name:name,type:type,currency:currency,principal:principal,value:value,qty:qty,
+  var ow=String(fd.get('owner')||'공통'); if(ownerList().indexOf(ow)<0)ow='공통';
+  var a={id:id||uid('a'),name:name,type:type,currency:currency,owner:ow,principal:principal,value:value,qty:qty,
     memo:String(fd.get('memo')||'').trim(),updatedAt:String(fd.get('updatedAt')||todayStr()),liquid:(!!fd.get('liquid')&&type==='현금')};
   commit(function(s){var arr=s.assets||(s.assets=[]);var i=arr.findIndex(function(x){return x.id===a.id;});if(i>=0)arr[i]=a;else arr.push(a);});
-  closeSheet(); toast(id?'자산을 수정했어요':'자산을 추가했어요',name+' · '+(currency==='USD'?usd(value):krw(value))+(qty>0?' · '+fmtQty(qty)+unitFor(type):''));
+  closeSheet(); toast(id?'자산을 수정했어요':'자산을 추가했어요',name+' · '+ow+' · '+(currency==='USD'?usd(value):krw(value))+(qty>0?' · '+fmtQty(qty)+unitFor(type):''));
 }
 function saveAssetAdd(fd){
   var id=String(fd.get('id')||'');
@@ -1713,6 +1789,8 @@ function saveAssetAdd(fd){
   function fv(n){return isUSD?usd(n):krw(n);}
   var logJ=!!fd.get('logJournal');
   var tMemo=String(fd.get('tradeMemo')||'').trim();
+  var pickOwner=String(fd.get('owner')||'');
+  var newOwner=ownerList().indexOf(pickOwner)>=0?pickOwner:ownerOf(cur);
   if(mode==='edit'){
     var principal=r2(num(fd.get('principal'))); var value=r2(num(fd.get('value')));
     var q=num(fd.get('qty')); var cp=num(fd.get('curPrice'));
@@ -1721,9 +1799,9 @@ function saveAssetAdd(fd){
     var memo=String(fd.get('memo')||'').trim(); var updatedAt=String(fd.get('updatedAt')||day);
     commit(function(s){
       var arr=s.assets||[];var i=arr.findIndex(function(x){return x.id===id;});if(i<0)return;
-      var a=arr[i]; a.principal=principal; a.value=value; a.qty=(isInvestType(a.type)&&q>0)?r4(q):null; a.memo=memo; a.updatedAt=updatedAt;
+      var a=arr[i]; a.owner=newOwner; a.principal=principal; a.value=value; a.qty=(isInvestType(a.type)&&q>0)?r4(q):null; a.memo=memo; a.updatedAt=updatedAt;
     });
-    closeSheet(); toast('잔고를 수정했어요',name+' · '+fv(value)+(q>0?' · '+fmtQty(q)+unit:''));
+    closeSheet(); toast('잔고를 수정했어요',name+' · '+newOwner+' · '+fv(value)+(q>0?' · '+fmtQty(q)+unit:''));
     return;
   }
   var tq=num(fd.get('tradeQty')), tp=num(fd.get('tradePrice')), amt=r2(num(fd.get('tradeAmount')));
@@ -1734,17 +1812,18 @@ function saveAssetAdd(fd){
     commit(function(s){
       var arr=s.assets||[];var i=arr.findIndex(function(x){return x.id===id;});if(i<0)return;
       var a=arr[i]; var qOld=qtyOf(a);
+      a.owner=newOwner;
       a.principal=r2((Number(a.principal)||0)+amt);
       a.value=r2((Number(a.value)||0)+amt);
       if(tq>0)a.qty=r4(qOld+tq);
       a.updatedAt=day;
       if(logJ){
         s.journal=s.journal||[];
-        s.journal.push({id:uid('j'),date:day,name:name,side:'매수',qty:tq>0?r4(tq):0,price:tq>0?pBuy:0,amount:amt,currency:a.currency,memo:tMemo});
+        s.journal.push({id:uid('j'),date:day,name:name,side:'매수',qty:tq>0?r4(tq):0,price:tq>0?pBuy:0,amount:amt,currency:a.currency,memo:tMemo,owner:a.owner});
       }
     });
     closeSheet();
-    toast('추가 매수를 기록했어요',name+' · '+(tq>0?fmtQty(tq)+unit+' × '+priceTxt(pBuy,isUSD)+' = ':'')+fv(amt)+(logJ?' · 투자 일지 1건 추가':''));
+    toast('추가 매수를 기록했어요',name+' · '+newOwner+' · '+(tq>0?fmtQty(tq)+unit+' × '+priceTxt(pBuy,isUSD)+' = ':'')+fv(amt)+(logJ?' · 투자 일지 1건 추가':''));
     return;
   }
   if(!(amt>0)){toast('매도 금액을 입력해 주세요','수량·단가·총액 중 2개를 넣으면 나머지가 자동 계산돼요.');return;}
@@ -1759,6 +1838,7 @@ function saveAssetAdd(fd){
   commit(function(s){
     var arr=s.assets||[];var i=arr.findIndex(function(x){return x.id===id;});if(i<0)return;
     var a=arr[i]; var pri=Number(a.principal)||0, val=Number(a.value)||0; var qo=qtyOf(a);
+    a.owner=newOwner;
     if(full){
       a.qty=0; a.principal=0; a.value=0;
     }else{
@@ -1770,11 +1850,11 @@ function saveAssetAdd(fd){
     a.updatedAt=day;
     if(logJ){
       s.journal=s.journal||[];
-      s.journal.push({id:uid('j'),date:day,name:name,side:side,qty:tq>0?r4(tq):0,price:pSell,amount:amt,currency:a.currency,memo:tMemo});
+      s.journal.push({id:uid('j'),date:day,name:name,side:side,qty:tq>0?r4(tq):0,price:pSell,amount:amt,currency:a.currency,memo:tMemo,owner:a.owner});
     }
   });
   closeSheet();
-  toast(full?'전량 매도를 기록했어요':'매도를 기록했어요',name+' · '+(tq>0?fmtQty(tq)+unit+' × '+priceTxt(pSell,isUSD)+' = ':'')+fv(amt)+(logJ?' · 투자 일지 1건 추가':''));
+  toast(full?'전량 매도를 기록했어요':'매도를 기록했어요',name+' · '+newOwner+' · '+(tq>0?fmtQty(tq)+unit+' × '+priceTxt(pSell,isUSD)+' = ':'')+fv(amt)+(logJ?' · 투자 일지 1건 추가':''));
 }
 function saveJournal(fd){
   var id=String(fd.get('id')||'');
@@ -1786,8 +1866,9 @@ function saveJournal(fd){
   if(!amount){toast('금액을 입력해 주세요');return;}
   var j={id:id||uid('j'),date:String(fd.get('date')||todayStr()),name:name,side:String(fd.get('side')||'매수'),qty:qty,price:price,amount:amount,
     currency:String(fd.get('currency')||'KRW'),memo:String(fd.get('memo')||'').trim()};
+  var jow=String(fd.get('owner')||'공통'); if(ownerList().indexOf(jow)>=0)j.owner=jow;
   commit(function(s){var arr=s.journal||(s.journal=[]);var i=arr.findIndex(function(x){return x.id===j.id;});if(i>=0)arr[i]=j;else arr.push(j);});
-  closeSheet(); toast(id?'투자 일지를 수정했어요':'투자 일지를 추가했어요',name+' · '+j.side);
+  closeSheet(); toast(id?'투자 일지를 수정했어요':'투자 일지를 추가했어요',name+' · '+j.side+(j.owner?' · '+j.owner:''));
 }
 function deleteTxById(id){
   if(!confirm('이 내역을 삭제할까요?'))return;
@@ -1913,7 +1994,9 @@ function wireEvents(){
       commit(function(s){ensureMonth(s,next);}); ui.month=next; ui.calDay=null; renderAll(); toast(ymLabel(next)+' 월을 추가했어요');
     }
     else if(a==='tx-filter'){ui.txFilter=el.getAttribute('data-filter');renderView();}
+    else if(a==='tx-author'){ui.txAuthor=el.getAttribute('data-author')||'all';renderView();}
     else if(a==='asset-filter'){ui.assetFilter=el.getAttribute('data-filter');renderView();}
+    else if(a==='asset-owner'){ui.assetOwner=el.getAttribute('data-owner')||'all';renderView();}
     else if(a==='budget-view'){ui.budgetView=el.getAttribute('data-view');renderView();}
     else if(a==='cal-day'){
       var cds=el.getAttribute('data-date');
@@ -1968,7 +2051,8 @@ function wireEvents(){
     }
     if(t.id==='txMain')syncTxSubs();
     if(t.id==='fxMain')syncFixedSubs();
-    if(t.name==='assetPick')syncJournalPick();
+    if(t.name==='assetPick')syncJournalPick(true);
+    if(t.name==='owner'&&t.closest&&t.closest('form[data-form="asset-add"]')&&assetAddState){assetAddState.owner=t.value;}
     if(t.name==='waste'&&t.closest&&t.closest('form[data-form="tx"]')){
       var ev=$('#txEval'); if(ev){ if(t.checked)ev.value='낭비'; else if(ev.value==='낭비')ev.value='소비'; }
     }
@@ -2038,12 +2122,30 @@ function updateAssetAvgHint(f){
   else h.textContent='수량과 단가를 넣으면 원금·평가액이 자동 계산돼요. (선택)';}
 
 /* ============================== boot ============================== */
+var pendingSwReload=false;
+function showUpdateToastAndReload(){
+  try{toast('새 버전이 적용됐어요','최신 화면으로 새로고침할게요');}catch(e){}
+  setTimeout(function(){try{location.reload();}catch(e){}},900);
+}
 function registerSW(){
-  if('serviceWorker' in navigator){
-    window.addEventListener('load',function(){
-      try{navigator.serviceWorker.register('./sw.js').catch(function(){});}catch(e){}
+  if(!('serviceWorker' in navigator))return;
+  var hadController=!!navigator.serviceWorker.controller;
+  var reloaded=false;
+  try{
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(reloaded||!hadController)return; // 첫 설치(clients.claim) 때는 새로고침하지 않음
+      if($('.sheet-wrap.open')){pendingSwReload=true;toast('새 버전이 적용됐어요','입력창을 닫으면 새 화면으로 바뀌어요');return;}
+      reloaded=true;
+      showUpdateToastAndReload();
     });
-  }
+  }catch(e){}
+  window.addEventListener('load',function(){
+    try{
+      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){
+        document.addEventListener('visibilitychange',function(){if(!document.hidden&&reg&&reg.update){try{reg.update();}catch(e){}}});
+      }).catch(function(){});
+    }catch(e){}
+  });
 }
 function boot(){
   wireEvents();
