@@ -255,6 +255,7 @@ input[type=date]{min-height:48px}
 .toast span{display:block;font-size:12px;opacity:.78;margin-top:1px;font-weight:600}
 
 /* tabbar */
+#tabbar[hidden]{display:none}
 #tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:540px;z-index:40;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;box-shadow:0 -8px 26px rgba(16,24,40,.07)}
 .tabbtn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border:0;background:none;color:var(--mute);font-size:10.5px;font-weight:700}
 .tabbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -408,7 +409,7 @@ function ensureMonth(s,ym){
 /* ============================== sample (fictional) data ============================== */
 function sampleState(){
   var s=emptyState().settings;
-  s.title='우리 가계부 (샘플)'; s.members=['민준','서윤']; s.fxRate=1400; s.fxUpdatedAt=todayStr();
+  s.title='우리 가계부 (샘플)'; s._sample=true; s.members=['민준','서윤']; s.fxRate=1400; s.fxUpdatedAt=todayStr();
   s.netWorthGoal=50000000; s.netWorthGoalLabel='2년 목표';
   s.cashGoal=10000000; s.cashGoalLabel='내년 봄 이사 준비금';
   s.principles='1. 매달 정해진 날에 ETF를 정액 매수한다.\n2. 한 종목에 자산의 30% 이상 몰아 넣지 않는다.';
@@ -597,7 +598,7 @@ function renderHeader(){
   var tb=$('#topbar'); if(!tb)return;
   if(!state){tb.innerHTML='';return;}
   var s=state.settings;
-  tb.innerHTML='<div class="topbar-in"><div class="brand"><span class="brand-title">'+esc(s.title||'우리 가계부')+'</span><span class="brand-sub">'+esc((s.members||[]).join(' · '))+(mode==='sample'?' · 샘플 데이터':'')+'</span></div><div class="syncwrap">'+syncPillHtml()+'</div></div>';
+  tb.innerHTML='<div class="topbar-in"><div class="brand"><span class="brand-title">'+esc(s.title||'우리 가계부')+'</span><span class="brand-sub">'+esc((s.members||[]).join(' · '))+(isSample()?' · 샘플 데이터':'')+'</span></div><div class="syncwrap">'+syncPillHtml()+'</div></div>';
 }
 var TABS=[
   {key:'home',label:'한눈에',icon:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'},
@@ -614,6 +615,7 @@ function renderTabs(){
   }).join('');
 }
 function setTab(k){ui.tab=k;renderAll();try{window.scrollTo({top:0,behavior:'instant'});}catch(e){window.scrollTo(0,0);}}
+function isSample(){return mode==='sample'||!!(state&&state.settings&&state.settings._sample);}
 function renderAll(){
   if(!state)return;
   renderHeader();renderTabs();renderView();
@@ -676,7 +678,7 @@ function viewHome(){
   var segs=Object.keys(byType).map(function(k){return {type:k,value:byType[k]};}).sort(function(a,b){return b.value-a.value;});
   var journal=(state.journal||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
   var html='';
-  if(mode==='sample')html+='<div class="sample-banner"><span>샘플 데이터로 둘러보는 중이에요</span><button data-action="go-welcome">처음 화면으로</button></div>';
+  if(isSample())html+='<div class="sample-banner"><span>샘플 데이터로 둘러보는 중이에요</span><button data-action="go-welcome">처음 화면으로</button></div>';
 
   html+='<section class="hero"><div class="hero-label">'+(mode==='sample'?'샘플 ':'부부 ')+'총 순자산</div>'
     +'<div class="hero-total">'+fmt(as.totalKRW)+'<small>원</small></div>'
