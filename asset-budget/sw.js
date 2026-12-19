@@ -1,5 +1,5 @@
 /* 부부 가계부 PWA service worker — app shell cache only */
-var CACHE = 'couple-finance-shell-v3';
+var CACHE = 'couple-finance-shell-v4';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
