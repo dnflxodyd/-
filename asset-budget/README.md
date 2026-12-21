@@ -40,6 +40,9 @@
   공유 방 연결 상태·초대 링크, JSON 백업 내보내기/불러오기, 홈 화면 추가(PWA) 안내
 - **자동 갱신(v1.4.0)**: `sw.js`는 캐시 `couple-finance-shell-v5`로 올리고 `skipWaiting()` + `clients.claim()`으로 새 서비스 워커를 바로 활성화한다. 앱은 `navigator.serviceWorker`의 `controllerchange`가 오면(이미 이전 버전에 제어되고 있던 경우) `새 버전이 적용됐어요` 토스트를 띄우고 **한 번 자동 새로고침**한다(입력창이 열려 있으면 닫은 뒤에 새로고침). `register(..., {updateViaCache:'none'})`과 앱이 다시 앞으로 올 때 `reg.update()`로 인앱 브라우저의 캐시 지연을 줄인다.
 
+- **자동 환율 갱신(v1.5.0)**: 앱을 열 때 오늘 날짜(`YYYY-MM-DD`)의 `settings.fxAutoDate`가 아직 오늘이 아니면, 백그라운드에서 실시간 USD/KRW 환율(`open.er-api.com` → `api.frankfurter.dev` 폴백)을 조회해 `settings.fxRate`에 반영한다. 성공하면 `settings.fxUpdatedAt = 오늘`, `settings.fxAutoDate = 오늘`, `settings.fxSource = 'auto'`로 저장하고(공유 방이면 jsonstorage PUT 포함) 조용히 화면만 갱신한다. 조회에 실패하면 기존 환율을 그대로 두고 토스트를 띄우지 않는다. 설정 탭의 적용 환율 아래에는 `마지막 환율 기준 날짜 · 자동 갱신 (하루 1회) / 실시간 조회 (수동) / 직접 입력 (수동)`이 표시된다. 사용자가 환율을 직접 입력하거나 '실시간 환율 조회'를 누르면 `fxAutoDate`도 오늘로 기록되어 같은 날 자동 갱신이 덮어쓰지 않는다.
+- **투자 일지 종목 필터(v1.5.0)**: 자산·투자 탭의 '투자 일지' 카드 상단에 `종목` 드롭다운(`전체 종목`, 현재 일지에 있는 모든 종목명 + 건수)을 추가했다. 위의 소유자 필터(`전체·남편·아내·공통`)와 **AND 조건**으로 함께 동작하고, 섹션 제목 옆 건수(`N건`)와 빈 상태 문구도 필터 결과에 맞춰 바뀐다.
+
 ## 파일
 
 | 파일 | 설명 |

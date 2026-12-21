@@ -197,6 +197,10 @@ img{max-width:100%}
 .owner-sum .os-v{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .owner-sum .os-p{font-size:10.5px;font-weight:700;color:var(--mute);white-space:nowrap}
 .owner-sum .os-p.up{color:var(--up)} .owner-sum .os-p.down{color:var(--down)}
+/* v1.5.0: 투자 일지 종목 필터 */
+.jfilter{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.jfilter label{font-size:11.5px;font-weight:800;color:var(--mute);white-space:nowrap}
+.jfilter select{font-size:13.5px;font-weight:700;padding:9px 34px 9px 12px;border-radius:12px;background-color:#F7F9FC;border:1.5px solid var(--line);width:100%;min-width:0;color:var(--ink)}
 
 /* budget view switch */
 .vtabs{display:flex;background:#E9EDF3;border-radius:15px;padding:4px;gap:3px;margin:14px 0 10px}
@@ -429,7 +433,7 @@ input[type=date]{min-height:48px}
 
 /* ============================== constants ============================== */
 var API_BASE='https://jsonstorage.com';
-var APP_VERSION='1.4.0';
+var APP_VERSION='1.5.0';
 var LS_PREFIX='coupleFinance.v1.';
 var POLL_MS=15000;
 var API_TIMEOUT_MS=10000;
@@ -462,7 +466,7 @@ var state=null;
 var mode='none';            // 'room' | 'local' | 'none'
 var readOnly=false;
 var sync={status:'idle',lastAt:0};
-var ui={tab:'home',month:null,txFilter:'all',txAuthor:'all',assetFilter:'all',assetOwner:'all',fixedOwner:null,fixedOpen:false,budgetView:'calendar',calDay:null,fixedFilter:'all',txDatePreset:null};
+var ui={tab:'home',month:null,txFilter:'all',txAuthor:'all',assetFilter:'all',assetOwner:'all',fixedOwner:null,fixedOpen:false,budgetView:'calendar',calDay:null,fixedFilter:'all',txDatePreset:null,journalName:'all'};
 var pollTimer=null,pushTimer=null,pushing=false,pendingPush=false,touchDone=false;
 var eventsWired=false;
 var assetAddState=null;     // {step:'pick'|'existing'|'new', id, mode:'add'|'overwrite'}
@@ -522,7 +526,7 @@ function toast(title,sub){
 
 /* ============================== defaults / normalize ============================== */
 function baseSettings(){
-  return {title:'우리 가계부',subtitle:'가계부 + 투자 일지',members:['남편','아내'],fxRate:1400,fxUpdatedAt:'',
+  return {title:'우리 가계부',subtitle:'가계부 + 투자 일지',members:['남편','아내'],fxRate:1400,fxUpdatedAt:'',fxAutoDate:'',fxSource:'',
     netWorthGoal:0,netWorthGoalLabel:'순자산 목표',cashGoal:0,cashGoalLabel:'단기 현금 목표',
     principles:'',actionPlan:'',categories:JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),incomeCategories:DEFAULT_INCOME.slice(),
     savingCategories:DEFAULT_SAVING.slice(),sources:DEFAULT_SOURCES.slice(),evaluations:['소비','낭비','투자'],budgets:{},fixedBudgets:null};
@@ -1186,10 +1190,20 @@ function viewAssets(){
   html+='<div class="actions" style="grid-template-columns:1fr"><button class="btn btn-primary" data-action="add-asset">＋ 자산 추가</button></div>';
   html+='<div class="sec-title"><h2>'+(of==='all'?'보유 자산':esc(of)+' 자산')+' '+list.length+'개</h2><span class="hint">항목을 눌러 수정·삭제</span></div>';
   html+='<div class="asset-grid">'+(list.length?list.map(assetCardHtml).join(''):'<div class="card"><div class="empty">'+(of!=='all'?esc(of)+' 소유의 자산이 없어요.<br>＋ 자산 추가에서 소유자를 골라 등록해 보세요.':'표시할 자산이 없어요.<br>＋ 자산 추가로 보유 자산을 등록해 보세요.')+'</div></div>')+'</div>';
-  var js=(state.journal||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
-  if(of!=='all')js=js.filter(function(j){return journalOwnerOf(j)===of;});
-  html+='<div class="sec-title"><h2>투자 일지'+(of!=='all'?' · '+esc(of):'')+'</h2><span class="hint">'+js.length+'건</span></div>';
-  html+='<div class="card"><div>'+(js.length?js.map(journalRowHtml).join(''):'<div class="empty">'+(of!=='all'?esc(of)+' 소유의 투자 일지가 없어요.':'아직 투자 일지가 없어요.<br>매수·매도할 때 당시 생각을 함께 남겨 보세요.')+'</div>')+'</div>'
+  var jsBase=(state.journal||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
+  if(of!=='all')jsBase=jsBase.filter(function(j){return journalOwnerOf(j)===of;});
+  var jNames=[];(state.journal||[]).forEach(function(j){var nm=String(j&&j.name||'').trim();if(nm&&jNames.indexOf(nm)<0)jNames.push(nm);});
+  jNames.sort(function(a,b){return a.localeCompare(b,'ko');});
+  var jn=ui.journalName||'all'; if(jn!=='all'&&jNames.indexOf(jn)<0){jn='all';ui.journalName='all';}
+  var js=jn==='all'?jsBase:jsBase.filter(function(j){return String(j&&j.name||'').trim()===jn;});
+  var jnCounts={}; jsBase.forEach(function(j){var nm=String(j&&j.name||'').trim();jnCounts[nm]=(jnCounts[nm]||0)+1;});
+  html+='<div class="sec-title"><h2>투자 일지'+(of!=='all'?' · '+esc(of):'')+(jn!=='all'?' · '+esc(jn):'')+'</h2><span class="hint">'+js.length+'건</span></div>';
+  html+='<div class="card"><div class="jfilter"><label for="journalStockFilter">종목</label><select id="journalStockFilter" aria-label="투자 일지 종목 필터">'
+    +'<option value="all"'+(jn==='all'?' selected':'')+'>전체 종목 ('+jsBase.length+'건)</option>'
+    +jNames.map(function(nm){return '<option value="'+esc(nm)+'"'+(jn===nm?' selected':'')+'>'+esc(nm)+' ('+(jnCounts[nm]||0)+'건)</option>';}).join('')
+    +'</select></div>';
+  var jEmpty=jn!=='all'?((of!=='all'?esc(of)+' 소유의 ':'')+esc(jn)+' 종목 투자 일지가 없어요.'):(of!=='all'?esc(of)+' 소유의 투자 일지가 없어요.':'아직 투자 일지가 없어요.<br>매수·매도할 때 당시 생각을 함께 남겨 보세요.');
+  html+='<div>'+(js.length?js.map(journalRowHtml).join(''):'<div class="empty">'+jEmpty+'</div>')+'</div>'
     +'<div class="btnrow"><button class="btn btn-soft btn-sm" data-action="add-journal">＋ 투자 일지 추가</button></div></div>';
   return html;
 }
@@ -1209,7 +1223,7 @@ function viewSettings(){
 
   html+='<div class="sec-title"><h2>적용 환율</h2></div>';
   html+='<div class="card"><form data-form="fx" autocomplete="off"><div class="field"><label>1 USD = ? 원</label><div class="inline-btn"><input type="text" inputmode="decimal" name="fxRate" value="'+esc(s.fxRate||'')+'" placeholder="예: 1400"><button type="button" class="btn btn-soft btn-sm" data-action="fx-fetch">실시간 환율 조회</button></div>'
-    +'<span class="hint">'+(s.fxUpdatedAt?('마지막 업데이트 '+esc(s.fxUpdatedAt)):'직접 입력하거나 실시간 조회를 눌러 주세요')+' · 무료 환율 API(USD→KRW)를 조회합니다</span></div>'
+    +'<span class="hint">'+(s.fxUpdatedAt?('마지막 환율 기준 '+esc(s.fxUpdatedAt)+' · '+esc(fxSourceLabel(s))):'직접 입력하거나 실시간 조회를 눌러 주세요')+' · 앱을 열면 하루 1회 자동으로 최신 USD/KRW 환율을 확인해요</span></div>'
     +'<div class="btnrow"><button type="submit" class="btn btn-primary btn-sm">환율 저장</button></div></form></div>';
 
   html+='<div class="sec-title"><h2>나의 투자 원칙 · 실행 계획</h2></div>';
@@ -1704,7 +1718,7 @@ function handleForm(form){
   }
   else if(type==='fx'){
     var r=num(fd.get('fxRate')); if(!(r>0)){toast('환율을 입력해 주세요');return;}
-    commit(function(s){s.settings.fxRate=r;s.settings.fxUpdatedAt=todayStr();}); toast('환율을 저장했어요');
+    commit(function(s){s.settings.fxRate=r;s.settings.fxUpdatedAt=todayStr();s.settings.fxAutoDate=todayStr();s.settings.fxSource='manual';}); toast('환율을 저장했어요');
   }
   else if(type==='principles'){
     commit(function(s){s.settings.principles=String(fd.get('principles')||'');s.settings.actionPlan=String(fd.get('actionPlan')||'');});
@@ -1896,20 +1910,44 @@ function fetchWithTimeout(url,ms){
   var ctl=new AbortController(); var t=setTimeout(function(){try{ctl.abort();}catch(e){}},ms);
   return fetch(url,{signal:ctl.signal,cache:'no-store'}).then(function(r){clearTimeout(t);return r;},function(e){clearTimeout(t);throw e;});
 }
+function fxSourceLabel(s){
+  var src=s&&s.fxSource;
+  if(src==='auto')return '자동 갱신 (하루 1회)';
+  if(src==='fetch')return '실시간 조회 (수동)';
+  if(src==='manual')return '직접 입력 (수동)';
+  return '직접 입력';
+}
+function fetchUsdKrwRate(){
+  function parse(j){var r=Number(j&&j.rates&&j.rates.KRW);return (isFinite(r)&&r>0)?r:null;}
+  return fetchWithTimeout('https://open.er-api.com/v6/latest/USD',8000).then(function(r){return r.json();}).then(parse)
+    .catch(function(){return null;})
+    .then(function(rate){
+      if(rate)return rate;
+      return fetchWithTimeout('https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW',8000).then(function(r){return r.json();}).then(parse).catch(function(){return null;});
+    });
+}
+var fxAutoBusy=false,fxAutoTriedDate='';
+/* v1.5.0: 앱을 열 때 하루 1회 자동으로 실시간 USD/KRW 환율을 반영한다 (실패 시 기존 환율 유지, 토스트 없음) */
+function autoFxDaily(){
+  if(!state||fxAutoBusy||isSample())return;
+  if(mode==='room'&&!ROOM_KEY)return;
+  var today=todayStr(), s=state.settings||{};
+  if(s.fxAutoDate===today||fxAutoTriedDate===today)return;
+  fxAutoBusy=true; fxAutoTriedDate=today;
+  fetchUsdKrwRate().then(function(r){
+    fxAutoBusy=false;
+    if(!r||!state||isSample())return;
+    var rounded=Math.round(r*100)/100, t=todayStr();
+    if(state.settings.fxRate===rounded&&state.settings.fxAutoDate===t)return;
+    commit(function(st){st.settings.fxRate=rounded;st.settings.fxUpdatedAt=t;st.settings.fxAutoDate=t;st.settings.fxSource='auto';});
+  },function(){fxAutoBusy=false;});
+}
 function fetchFx(){
   toast('환율을 조회하고 있어요…');
-  var rate=null;
-  fetchWithTimeout('https://open.er-api.com/v6/latest/USD',8000).then(function(r){return r.json();}).then(function(j){
-    if(j&&j.rates&&j.rates.KRW)rate=Number(j.rates.KRW);
-  }).catch(function(){}).then(function(){
-    if(rate)return rate;
-    return fetchWithTimeout('https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW',8000).then(function(r){return r.json();}).then(function(j){
-      if(j&&j.rates&&j.rates.KRW)return Number(j.rates.KRW); return null;
-    }).catch(function(){return null;});
-  }).then(function(r){
+  fetchUsdKrwRate().then(function(r){
     if(!r){toast('환율을 불러오지 못했어요','직접 입력해 주세요.');return;}
     var rounded=Math.round(r*100)/100;
-    commit(function(s){s.settings.fxRate=rounded;s.settings.fxUpdatedAt=todayStr();});
+    commit(function(s){s.settings.fxRate=rounded;s.settings.fxUpdatedAt=todayStr();s.settings.fxAutoDate=todayStr();s.settings.fxSource='fetch';});
     toast('실시간 환율로 업데이트했어요','1 USD = '+fmt(rounded)+'원');
   });
 }
@@ -1981,7 +2019,7 @@ function wireEvents(){
     var a=el.getAttribute('data-action');
     if(a==='tab'){setTab(el.getAttribute('data-tab'));}
     else if(a==='start-sample'){mode='local';state=normalize(sampleState());saveLocal();ui.tab='home';ui.month=null;renderAll();toast('샘플 데이터로 체험을 시작해요','실제 기록과 섞이지 않아요.');}
-    else if(a==='start-blank'){mode='local';state=emptyState();saveLocal();ui.tab='home';renderAll();toast('빈 가계부를 열었어요','가계부 탭에서 내역을 추가해 보세요.');}
+    else if(a==='start-blank'){mode='local';state=emptyState();saveLocal();ui.tab='home';renderAll();toast('빈 가계부를 열었어요','가계부 탭에서 내역을 추가해 보세요.');autoFxDaily();}
     else if(a==='go-welcome'){
       if(mode==='room')return;
       removeLocal(LS_PREFIX+'local'); state=null; mode='none'; ui.tab='home'; ui.month=null;
@@ -2045,6 +2083,7 @@ function wireEvents(){
   document.addEventListener('change',function(e){
     var t=e.target;
     if(!t||!t.name&&!t.id)return;
+    if(t.id==='journalStockFilter'){ui.journalName=t.value||'all';renderView();return;}
     if(t.name==='kind'&&t.closest){
       if(t.closest('form[data-form="tx"]'))syncTxForm();
       if(t.closest('form[data-form="fixed"]'))syncFixedForm();
@@ -2160,19 +2199,19 @@ function boot(){
         var remote=normalize(res.body);
         if(!state||(Number(remote.updatedAt)||0)>=(Number(state.updatedAt)||0)){state=remote;}
         saveLocal(); sync.status=ROOM_KEY?'ok':'idle'; sync.lastAt=Date.now();
-        renderAll(); startPolling(); maybeTouch();
+        renderAll(); startPolling(); maybeTouch(); autoFxDaily();
       }else if(!state){
         renderLoadError(res?res.status:0);
       }else{
-        sync.status='error'; renderSync(); startPolling();
+        sync.status='error'; renderSync(); startPolling(); autoFxDaily();
       }
     },function(){
       if(!state)renderLoadError(0);
-      else{sync.status='error';renderSync();startPolling();}
+      else{sync.status='error';renderSync();startPolling();autoFxDaily();}
     });
   }else{
     var local=readLocal(LS_PREFIX+'local');
-    if(local){mode='local';state=normalize(local);renderAll();}
+    if(local){mode='local';state=normalize(local);renderAll();autoFxDaily();}
     else{mode='none';state=null;renderWelcome();}
   }
 }
