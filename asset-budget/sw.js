@@ -1,5 +1,5 @@
-/* 부부 가계부 PWA service worker — app shell cache only (v1.5.0: cache v6) */
-var CACHE = 'couple-finance-shell-v6';
+/* 부부 가계부 PWA service worker — app shell cache only (v1.5.1: cache v7 · couple-finance-* 캐시만 정리해 같은 origin의 다른 앱(미모 mmm-*) 캐시를 보존) */
+var CACHE = 'couple-finance-shell-v7';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
@@ -11,7 +11,8 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      // 같은 origin(dnflxodyd.github.io)에 미모 앱 캐시(mmm-*)가 함께 있어, 가계부 캐시(couple-finance-*)만 정리한다
+      return Promise.all(keys.filter(function (k) { return k.indexOf('couple-finance-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
