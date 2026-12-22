@@ -1,4 +1,4 @@
-/* 미라클 모닝 레벨업 — 서비스 워커 (v32.3)
+/* 미라클 모닝 레벨업 — 서비스 워커 (v32.4)
  *
  * 원칙
  *  1) 앱 파일(같은 출처)은 network-first — 새 버전을 배포하면 항상 최신판이 뜬다.
@@ -14,7 +14,7 @@
  *  6) 새 버전은 install 에서 skipWaiting, activate 에서 clients.claim + 옛 캐시 삭제로
  *     바로 활성화된다. (iOS Safari 홈 화면 PWA 포함)
  */
-const VERSION = "mmm-2026-12-15-01";
+const VERSION = "mmm-2026-12-22-01";
 const CACHE = "miracle-morning-" + VERSION;
 const CORE = [
   "./",
@@ -47,9 +47,9 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    // 구버전 캐시 전부 삭제
+    // 구버전 캐시 전부 삭제 — v32.4: 같은 origin 의 가계부 웹앱 캐시(couple-finance-*)는 건드리지 않는다
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.indexOf("miracle-morning-") === 0 && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
