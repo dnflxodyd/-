@@ -1,5 +1,5 @@
-/* 부부 가계부 PWA service worker — app shell cache only (v1.5.2: cache v8 · 미모와 분리된 매니페스트 id/scope · couple-finance-* 캐시만 정리해 같은 origin의 다른 앱(미모 mmm-*) 캐시를 보존) */
-var CACHE = 'couple-finance-shell-v8';
+/* 부부 가계부 PWA service worker — app shell cache only (v1.5.3: cache v9 · ?app=couple-finance 아이콘 열기에서도 lastRoom 복원 · 미모와 분리된 매니페스트 id/scope · couple-finance-* 캐시만 정리해 같은 origin의 다른 앱(미모 mmm-*) 캐시를 보존) */
+var CACHE = 'couple-finance-shell-v9';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

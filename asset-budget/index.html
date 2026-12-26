@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="부부가계부">
 <meta name="description" content="가계부와 투자 일지를 한 곳에서 — 부부가 같은 링크로 함께 쓰는 가계부 PWA">
 <title>부부 가계부 · 투자 일지</title>
-<link rel="manifest" href="./manifest.webmanifest?v=1.5.2">
+<link rel="manifest" href="./manifest.webmanifest?v=1.5.3">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <style>
@@ -402,6 +402,7 @@ input[type=date]{min-height:48px}
 .w-sub{font-size:14px;color:var(--sub);font-weight:600;line-height:1.65;margin:0 0 28px}
 .w-actions{display:flex;flex-direction:column;gap:10px;width:100%}
 .w-hint{font-size:12px;color:var(--mute);font-weight:600;margin-top:22px;line-height:1.6}
+.w-appnote{width:100%;margin:0 0 18px;padding:10px 12px;border-radius:14px;background:#EEF4FF;border:1px solid #D6E4FF;color:#1D4ED8;font-size:12.5px;font-weight:700;line-height:1.55;text-align:left}
 .loading{min-height:70dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--sub);font-weight:700}
 .spinner{width:34px;height:34px;border-radius:50%;border:3.5px solid #DDE5F0;border-top-color:var(--pri);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -433,7 +434,7 @@ input[type=date]{min-height:48px}
 
 /* ============================== constants ============================== */
 var API_BASE='https://jsonstorage.com';
-var APP_VERSION='1.5.2';
+var APP_VERSION='1.5.3';
 var LS_PREFIX='coupleFinance.v1.';
 var POLL_MS=15000;
 var API_TIMEOUT_MS=10000;
@@ -441,11 +442,14 @@ var TOUCH_MS=12*60*60*1000;
 var params=new URLSearchParams(location.search);
 var ROOM_ID=(params.get('room')||'').trim();
 var ROOM_KEY=(params.get('k')||'').trim();
-/* v1.5.2: 공개 매니페스트 start_url에는 방 정보를 넣지 않으므로, 홈 화면 앱(standalone)으로 열면 이 기기 localStorage에 마지막으로 저장해 둔 공유 방으로 복원한다 */
+/* v1.5.3: 공개 매니페스트 start_url에만 붙는 ?app=couple-finance(또는 standalone 창)로 열면 '앱 아이콘으로 열었다'는 신호로 보고,
+   방 정보 없이 열렸을 때 이 기기 localStorage에 마지막으로 저장해 둔 공유 방으로 복원한다.
+   '바로가기 만들기'는 크롬 일반 탭(--app 파라미터, standalone 아님)으로 열리므로 app 신호까지 복원 조건에 포함한다. */
+var APP_FLAG=(params.get('app')==='couple-finance');
 var LAST_ROOM_LS=LS_PREFIX+'lastRoom';
 try{
   if(ROOM_ID&&ROOM_KEY){localStorage.setItem(LAST_ROOM_LS,JSON.stringify({room:ROOM_ID,k:ROOM_KEY}));}
-  else if(!ROOM_ID&&window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches){
+  else if(!ROOM_ID&&(APP_FLAG||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches))){
     var lr0=JSON.parse(localStorage.getItem(LAST_ROOM_LS)||'null');
     if(lr0&&lr0.room&&lr0.k){ROOM_ID=String(lr0.room);ROOM_KEY=String(lr0.k);}
   }
@@ -805,8 +809,11 @@ function renderWelcome(){
   var nav=$('#tabbar');if(nav){nav.hidden=true;nav.innerHTML='';}
   var v=$('#view'); if(!v)return;
   v.classList.remove('shell');
+  /* v1.5.3: 앱 아이콘(?app=couple-finance)으로 열었는데 복원할 공유 방이 없으면 샘플 대신 첫 화면 + 안내를 보여 준다 */
+  var appNote=(APP_FLAG&&!ROOM_ID)?'<div class="w-appnote" role="status">앱 아이콘으로 열었어요. 공유 링크로 한 번 열면 다음부터는 아이콘만 눌러도 자동으로 연결돼요.</div>':'';
   v.innerHTML='<section class="welcome"><div class="w-logo"><img src="./icon-192.png" alt=""></div><h1>부부 가계부</h1>'
     +'<p class="w-sub">가계부와 투자 일지를 한 곳에서.<br>부부가 같은 링크로 함께 보고, 바뀐 내용은 자동으로 동기화돼요.</p>'
+    +appNote
     +'<div class="w-actions"><button class="btn btn-primary btn-lg" data-action="start-sample">샘플 체험하기</button>'
     +'<button class="btn btn-ghost btn-lg" data-action="start-blank">빈 가계부로 시작하기</button></div>'
     +'<p class="w-hint">초대 링크(?room=…&amp;k=…)로 열면 부부의 실제 기록을 불러옵니다.<br>기록은 이 기기와 비공개 공유 방에만 저장됩니다.</p></section>';
@@ -2220,7 +2227,8 @@ function boot(){
     });
   }else{
     var local=readLocal(LS_PREFIX+'local');
-    if(local){mode='local';state=normalize(local);renderAll();autoFxDaily();}
+    if(APP_FLAG&&!ROOM_ID){mode='none';state=null;renderWelcome();} // 앱 아이콘으로 열었는데 연결된 공유 방이 없음 → 샘플이 아니라 첫 화면 + 안내
+    else if(local){mode='local';state=normalize(local);renderAll();autoFxDaily();}
     else{mode='none';state=null;renderWelcome();}
   }
 }
