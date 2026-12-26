@@ -42,6 +42,7 @@
 
 - **자동 환율 갱신(v1.5.0)**: 앱을 열 때 오늘 날짜(`YYYY-MM-DD`)의 `settings.fxAutoDate`가 아직 오늘이 아니면, 백그라운드에서 실시간 USD/KRW 환율(`open.er-api.com` → `api.frankfurter.dev` 폴백)을 조회해 `settings.fxRate`에 반영한다. 성공하면 `settings.fxUpdatedAt = 오늘`, `settings.fxAutoDate = 오늘`, `settings.fxSource = 'auto'`로 저장하고(공유 방이면 jsonstorage PUT 포함) 조용히 화면만 갱신한다. 조회에 실패하면 기존 환율을 그대로 두고 토스트를 띄우지 않는다. 설정 탭의 적용 환율 아래에는 `마지막 환율 기준 날짜 · 자동 갱신 (하루 1회) / 실시간 조회 (수동) / 직접 입력 (수동)`이 표시된다. 사용자가 환율을 직접 입력하거나 '실시간 환율 조회'를 누르면 `fxAutoDate`도 오늘로 기록되어 같은 날 자동 갱신이 덮어쓰지 않는다.
 - **투자 일지 종목 필터(v1.5.0)**: 자산·투자 탭의 '투자 일지' 카드 상단에 `종목` 드롭다운(`전체 종목`, 현재 일지에 있는 모든 종목명 + 건수)을 추가했다. 위의 소유자 필터(`전체·남편·아내·공통`)와 **AND 조건**으로 함께 동작하고, 섹션 제목 옆 건수(`N건`)와 빈 상태 문구도 필터 결과에 맞춰 바뀐다.
+- **홈 화면 앱 분리(v1.5.2)**: 매니페스트의 `id`/`start_url`을 `/-/asset-budget/?app=couple-finance`, `scope`를 `/-/asset-budget/`로 못박아 같은 도메인 루트(`/-/`)에 있는 다른 앱과 설치 정체성이 겹치지 않게 했다. `index.html`은 매니페스트를 `./manifest.webmanifest?v=1.5.2`로 불러 이전 매니페스트 캐시를 쓰지 않게 하고, 서비스 워커를 `{ scope: '/-/asset-budget/', updateViaCache: 'none' }`로 등록한다. `sw.js` 캐시는 `couple-finance-shell-v8`이며 `activate`에서는 `couple-finance-` 접두사 캐시만 정리한다. 또 공개 `start_url`에는 방 정보(`room`/`k`)를 넣지 않으므로, 홈 화면 앱(standalone)으로 열면 그 기기 `localStorage`에 마지막으로 저장해 둔 공유 방(`coupleFinance.v1.lastRoom`)으로 자동으로 이어서 연다(값은 기기에만 남고 공개 코드에는 들어가지 않는다).
 
 ## 파일
 

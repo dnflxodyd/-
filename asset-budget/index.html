@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="부부가계부">
 <meta name="description" content="가계부와 투자 일지를 한 곳에서 — 부부가 같은 링크로 함께 쓰는 가계부 PWA">
 <title>부부 가계부 · 투자 일지</title>
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest?v=1.5.2">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <style>
@@ -433,7 +433,7 @@ input[type=date]{min-height:48px}
 
 /* ============================== constants ============================== */
 var API_BASE='https://jsonstorage.com';
-var APP_VERSION='1.5.0';
+var APP_VERSION='1.5.2';
 var LS_PREFIX='coupleFinance.v1.';
 var POLL_MS=15000;
 var API_TIMEOUT_MS=10000;
@@ -441,6 +441,15 @@ var TOUCH_MS=12*60*60*1000;
 var params=new URLSearchParams(location.search);
 var ROOM_ID=(params.get('room')||'').trim();
 var ROOM_KEY=(params.get('k')||'').trim();
+/* v1.5.2: 공개 매니페스트 start_url에는 방 정보를 넣지 않으므로, 홈 화면 앱(standalone)으로 열면 이 기기 localStorage에 마지막으로 저장해 둔 공유 방으로 복원한다 */
+var LAST_ROOM_LS=LS_PREFIX+'lastRoom';
+try{
+  if(ROOM_ID&&ROOM_KEY){localStorage.setItem(LAST_ROOM_LS,JSON.stringify({room:ROOM_ID,k:ROOM_KEY}));}
+  else if(!ROOM_ID&&window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches){
+    var lr0=JSON.parse(localStorage.getItem(LAST_ROOM_LS)||'null');
+    if(lr0&&lr0.room&&lr0.k){ROOM_ID=String(lr0.room);ROOM_KEY=String(lr0.k);}
+  }
+}catch(e){}
 
 var DEFAULT_CATEGORIES={
   '식비':['식재료','외식','배달','간식','기타식비'],
@@ -2180,7 +2189,7 @@ function registerSW(){
   }catch(e){}
   window.addEventListener('load',function(){
     try{
-      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){
+      navigator.serviceWorker.register('./sw.js',{scope:'/-/asset-budget/',updateViaCache:'none'}).then(function(reg){
         document.addEventListener('visibilitychange',function(){if(!document.hidden&&reg&&reg.update){try{reg.update();}catch(e){}}});
       }).catch(function(){});
     }catch(e){}
@@ -2191,7 +2200,7 @@ function boot(){
   registerSW();
   if(ROOM_ID){
     mode='room'; readOnly=!ROOM_KEY;
-    var cached=readLocal('room.'+ROOM_ID);
+    var cached=readLocal(LS_PREFIX+'room.'+ROOM_ID);
     if(cached){state=normalize(cached);renderAll();}
     else{renderLoading();}
     apiFetch(API_BASE+'/'+encodeURIComponent(ROOM_ID)+'?t='+Date.now()).then(function(res){
